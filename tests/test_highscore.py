@@ -40,6 +40,25 @@ def test_invalid_saved_rows_are_ignored(tmp_path) -> None:
     assert [(score.name, score.score) for score in scores] == [("Good", 20)]
 
 
+def test_file_changes_during_game_are_not_loaded(tmp_path) -> None:
+    """The running game should use its loaded scores."""
+    path = tmp_path / "scores.json"
+    service = HighScoreService(str(path))
+    service.save_score("First", 20)
+    path.write_text(
+        json.dumps([{"name": "Changed", "score": 9999}]),
+        encoding="utf-8",
+    )
+
+    service.save_score("Second", 30)
+    scores = json.loads(path.read_text(encoding="utf-8"))
+
+    assert [(score["name"], score["score"]) for score in scores] == [
+        ("Second", 30),
+        ("First", 20),
+    ]
+
+
 @pytest.mark.parametrize("name", ["", "TooLongName", "Bad!"])
 def test_invalid_name_raises_error(tmp_path, name: str) -> None:
     """Names outside the rules should be rejected."""

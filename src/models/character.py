@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 
-from src.shared.game_data import Direction, Position
+from src.shared.game_data import Direction, PlayerData, Position
 from src.models.maze import Maze
 from src.shared.errors import BackendError
 
@@ -14,7 +14,7 @@ class Character(ABC):
         self.direction = direction
 
     @abstractmethod
-    def choose_move(self, player_position: Position) -> Direction:
+    def choose_move(self, player: PlayerData) -> Direction:
         """Choose the next direction."""
         pass
 

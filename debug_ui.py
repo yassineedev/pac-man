@@ -6,6 +6,7 @@ import pygame
 
 from src.core.game import Game, GameState
 from src.models.maze import Maze
+from src.views.input_handler import InputHandler
 from src.shared.game_data import (
     Direction,
     GameData,
@@ -301,7 +302,7 @@ def draw_panel(
         "R: restart",
         "I: invincible  F: freeze ghosts",
         "L: extra life  N: next level",
-        "S: fast player",
+        "V: fast player",
         "Enter: start game",
         "Escape: quit",
     ])
@@ -341,6 +342,7 @@ def main() -> None:
     pygame.display.set_caption("Pac-Man Engine Debug")
     font = pygame.font.Font(None, 24)
     clock = pygame.time.Clock()
+    input_handler = InputHandler()
     render_positions: dict[str, SmoothPosition] = {}
     name_entry_active = False
     player_name = ""
@@ -393,16 +395,13 @@ def main() -> None:
                     game.use_cheat("extra_life")
                 elif event.key == pygame.K_n:
                     game.use_cheat("skip_level")
-                elif event.key == pygame.K_s:
+                elif event.key == pygame.K_v:
                     game.use_cheat("fast_player")
-                elif event.key == pygame.K_UP:
-                    game.move_player(Direction.UP)
-                elif event.key == pygame.K_DOWN:
-                    game.move_player(Direction.DOWN)
-                elif event.key == pygame.K_LEFT:
-                    game.move_player(Direction.LEFT)
-                elif event.key == pygame.K_RIGHT:
-                    game.move_player(Direction.RIGHT)
+                else:
+                    key_name = pygame.key.name(event.key)
+                    direction = input_handler.get_direction(key_name)
+                    if direction is not None:
+                        game.move_player(direction)
 
         game.update(time_passed)
         data = game.get_game_data()

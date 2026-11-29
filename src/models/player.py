@@ -17,7 +17,7 @@ class Player(Character):
         self.input_direction: Direction = direction
 
     # The player direction is selected by input before this method is called.
-    def choose_move(self, player_position: Position) -> Direction:
+    def choose_move(self, player: PlayerData) -> Direction:
         """Move the player in one direction."""
         return self.input_direction
 
@@ -37,5 +37,5 @@ class Player(Character):
         """return player data"""
         return PlayerData(
             position=self.position,
-            Direction=self.direction
+            direction=self.direction,
         )

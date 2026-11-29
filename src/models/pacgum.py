@@ -1,3 +1,4 @@
+import random
 from typing import List, Set, Tuple, Union
 
 from src.models.maze import Maze
@@ -45,8 +46,7 @@ class PacgumManager:
 
     def create_pacgums(self) -> None:
         """create pacgums"""
-        # here am going to create a new set of sets filtred
-        # from invalid positions (cleaning the unusefull cells)
+        valid_positions: list[Position] = []
         for y in range(self.maze.height):
             for x in range(self.maze.width):
                 position = Position(x, y)
@@ -60,7 +60,10 @@ class PacgumManager:
                     continue
                 if position in self.power_pacgum:
                     continue
-                self.pacgums.add(position)
+                valid_positions.append(position)
+
+        amount = len(valid_positions) // 2
+        self.pacgums = set(random.sample(valid_positions, amount))
 
     def eat_pacgum(self, position: Position) -> bool:
         """mark pacgum eated by delting the position from pacgums"""

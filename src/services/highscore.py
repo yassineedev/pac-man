@@ -3,53 +3,21 @@
 import json
 from pathlib import Path
 
-from pydantic import BaseModel, ValidationError, conint, constr
+from pydantic import BaseModel, Field, ValidationError
 
 from src.shared.errors import BackendError
-
-
-HighScoreName = constr(
-    strict=True,
-    strip_whitespace=True,
-    min_length=1,
-    max_length=10,
-    pattern=r"^[A-Za-z0-9 ]+$",
-)
-HighScoreValue = conint(strict=True, ge=0)
 
 
 class HighScore(BaseModel):
     """One player name and score."""
 
-    name: HighScoreName
-    score: HighScoreValue
-
-    @classmethod
-    def model_validate_score(cls, name: str, score: int) -> "HighScore":
-        """Create a validated highscore."""
-        try:
-            return cls(name=name, score=score)
-        except ValidationError as error:
-            detail = error.errors()[0]
-            field = detail["loc"][0]
-            error_type = detail["type"]
-            if field == "name":
-                if error_type == "string_too_long":
-                    message = (
-                        "The player name must have 10 characters or less."
-                    )
-                elif error_type == "string_pattern_mismatch":
-                    message = (
-                        "The player name can use letters, numbers, "
-                        "and spaces only."
-                    )
-                else:
-                    message = "The player name is not valid."
-            elif error_type == "greater_than_equal":
-                message = "The score cannot be negative."
-            else:
-                message = "The score must be a whole number."
-            raise BackendError(message) from error
+    name: str = Field(
+        strict=True,
+        min_length=1,
+        max_length=10,
+        pattern=r"^[A-Za-z0-9 ]+$",
+    )
+    score: int = Field(strict=True, ge=0)
 
 
 class HighScoreService:
@@ -62,6 +30,7 @@ class HighScoreService:
             raise BackendError("The highscore path must be a string.")
         self.score_file = Path(score_path)
         self.scores: list[HighScore] = []
+        self.load_scores()
 
     def _read_file(self) -> list[object]:
         """Read raw score data or return an empty list."""
@@ -76,17 +45,38 @@ class HighScoreService:
             return []
         return data
 
+    def _make_score(self, name, score) -> HighScore:
+        """Create one validated score."""
+        if isinstance(name, str):
+            name = name.strip()
+        try:
+            return HighScore(name=name, score=score)
+        except ValidationError as error:
+            detail = error.errors()[0]
+            field = detail["loc"][0]
+            error_type = detail["type"]
+            if field == "name" and error_type == "string_too_long":
+                message = "The player name must have 10 characters or less."
+            elif field == "name":
+                message = "The player name is not valid."
+            elif error_type == "greater_than_equal":
+                message = "The score cannot be negative."
+            else:
+                message = "The score must be a whole number."
+            raise BackendError(message) from error
+
     def load_scores(self) -> list[HighScore]:
         """Read valid saved scores."""
         loaded_scores: list[HighScore] = []
         for item in self._read_file():
             if not isinstance(item, dict):
                 continue
-            name = item.get("name")
-            score = item.get("score")
             try:
-                highscore = HighScore.model_validate_score(name, score)
-            except (BackendError, TypeError):
+                highscore = self._make_score(
+                    item.get("name"),
+                    item.get("score"),
+                )
+            except BackendError:
                 continue
             loaded_scores.append(highscore)
 
@@ -104,10 +94,9 @@ class HighScoreService:
 
     def save_score(self, name: str, score: int) -> None:
         """Validate and save one player's score."""
-        new_score = HighScore.model_validate_score(name, score)
-        current_scores = self.load_scores()
-        current_scores.append(new_score)
-        self.scores = self._sort_scores(current_scores)
+        new_score = self._make_score(name, score)
+        self.scores.append(new_score)
+        self.scores = self._sort_scores(list(self.scores))
 
         try:
             self.score_file.parent.mkdir(parents=True, exist_ok=True)

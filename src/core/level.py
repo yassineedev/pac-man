@@ -1,6 +1,6 @@
 from src.services.config import GameConfig
 from src.services.spawnmanager import SpawnManager
-from src.shared.game_data import Direction, GhostStatu, Position
+from src.shared.game_data import Direction, GhostStatu, PlayerData, Position
 from src.models.maze import Maze
 from src.models.player import Player
 from src.models.ghost import (
@@ -78,8 +78,8 @@ class LevelManager:
             self.pacgum = PacgumManager(
                 self.maze, protected_cells, self.player.position
             )
-            self.pacgum.create_pacgums()
             self.pacgum.create_power_pacgums()
+            self.pacgum.create_pacgums()
         except (ValueError, TypeError, IndexError) as error:
             raise BackendError(
                 "I could not create the level pacgums."
@@ -107,12 +107,15 @@ class LevelManager:
         if self.level_time < 0:
             self.level_time = 0
 
+        player_data = PlayerData(
+            position=self.player.position,
+            direction=self.player.direction,
+        )
+
         self.player_move_timer += time_passed
         if self.player_move_timer >= self.player_move_interval:
             self.player_move_timer -= self.player_move_interval
-            requested_direction = self.player.choose_move(
-                self.player.position
-            )
+            requested_direction = self.player.choose_move(player_data)
             current_direction = self.player.direction
             player_position = self.player.position
 
@@ -144,10 +147,16 @@ class LevelManager:
             return
 
         self.ghost_move_timer -= self.ghost_move_interval
+        player_data = PlayerData(
+            position=self.player.position,
+            direction=self.player.direction,
+        )
         for ghost in self.ghosts:
             if ghost.state == GhostStatu.EATEN:
                 continue
-            direction = ghost.choose_move(self.player.position)
+            direction = ghost.choose_move(player_data)
+            if not isinstance(direction, Direction):
+                continue
             ghost.move(direction, self.maze)
 
     def collect_pacgums(
