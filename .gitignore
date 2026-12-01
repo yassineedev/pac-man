@@ -15,6 +15,10 @@ env/
 .coverage
 htmlcov/
 
+# Local audit artifacts
+tests/test_engine_audit.py
+tests/*.md
+
 # Build
 build/
 dist/

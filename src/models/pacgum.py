@@ -1,7 +1,9 @@
-from typing import List, Set, Tuple, Union
+import random
+from typing import List, Set
 
 from src.models.maze import Maze
 from src.shared.game_data import Position
+from src.shared.errors import BackendError
 
 
 class PacgumManager:
@@ -10,9 +12,7 @@ class PacgumManager:
     def __init__(
             self,
             maze: Maze,
-            protected_positions: Set[
-                Union[Position, Tuple[int, int]]
-            ],
+            protected_positions: set[tuple[int, int]],
             player_start: Position,
     ) -> None:
         """init the atrributes needed"""
@@ -44,8 +44,7 @@ class PacgumManager:
 
     def create_pacgums(self) -> None:
         """create pacgums"""
-        # here am going to create a new set of sets filtred
-        # from invalid positions (cleaning the unusefull cells)
+        valid_positions: list[Position] = []
         for y in range(self.maze.height):
             for x in range(self.maze.width):
                 position = Position(x, y)
@@ -59,29 +58,38 @@ class PacgumManager:
                     continue
                 if position in self.power_pacgum:
                     continue
-                self.pacgums.add(position)
+                valid_positions.append(position)
+
+        amount = len(valid_positions) // 2
+        self.pacgums = set(random.sample(valid_positions, amount))
 
     def eat_pacgum(self, position: Position) -> bool:
         """mark pacgum eated by delting the position from pacgums"""
+        if not isinstance(position, Position):
+            raise BackendError("The pacgum position is not valid.")
         try:
             if position in self.pacgums:
                 self.pacgums.remove(position)
                 return True
             return False
-        except (KeyError, RuntimeError):
-            return False
+        except (KeyError, RuntimeError) as error:
+            raise BackendError("I could not collect the pacgum.") from error
 
     def eat_power_pacgums(self, position: Position) -> bool:
         """
         mark powerfull pacgum eated.
         by delting the position from power_pacgum"""
+        if not isinstance(position, Position):
+            raise BackendError("The power pacgum position is not valid.")
         try:
             if position in self.power_pacgum:
                 self.power_pacgum.remove(position)
                 return True
             return False
-        except (KeyError, RuntimeError):
-            return False
+        except (KeyError, RuntimeError) as error:
+            raise BackendError(
+                "I could not collect the power pacgum."
+            ) from error
 
     def all_pacgums_eaten(self) -> bool:
         """all pac gums earted means the level is done"""

@@ -1,8 +1,3 @@
-"""Start the Pac-Man game."""
-
-from src.core.game import Game
-
-
 def main() -> None:
     """Start the app."""
     pass

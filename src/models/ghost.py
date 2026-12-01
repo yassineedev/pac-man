@@ -1,202 +1,272 @@
-"""Ghost classes for the game."""
+"""Ghost classes for the Pac-Man game."""
 
 import random
+from abc import ABC, abstractmethod
 
 from src.models.character import Character
 from src.models.maze import Maze
 from src.services.pathfinding import BFS
-from src.shared.game_data import Direction, GhostStatu, Position
+from src.shared.game_data import (
+    Direction,
+    GhostStatu,
+    Position,
+    PlayerData,
+)
 
 
-class Ghost(Character):
-    """Basic class used by every ghost."""
+class Ghost(Character, ABC):
+    """Base class for all ghosts."""
 
-    def __init__(self, start: Position, color: str, maze: Maze) -> None:
-        """Create a ghost."""
+    def __init__(
+        self,
+        start: Position,
+        color: str,
+        maze: Maze,
+    ) -> None:
         super().__init__(start, Direction.LEFT)
+
         self.color = color
         self.maze = maze
         self.pathfinder = BFS()
+
         self.state = GhostStatu.NORMAL
+        self.respawn_delay = 2.0
+        self.respawn_time_left = 0.0
 
-    def make_weak(self) -> None:
-        """Make the ghost weak."""
-        if self.state != GhostStatu.EATEN:
-            self.state = GhostStatu.WEAK
+    def choose_move(self, player: PlayerData) -> Direction:
+        """Choose movement depending on the ghost state."""
 
-    def make_normal(self) -> None:
-        """Make the ghost normal again."""
-        self.state = GhostStatu.NORMAL
+        if self.state == GhostStatu.WEAK:
+            return self.run_away(player.position)
 
-    def get_eaten(self) -> None:
-        """Set the ghost as eaten."""
-        self.state = GhostStatu.EATEN
-
-    def reset(self) -> None:
-        """Put the ghost back at its first position."""
-        self.return_to_start()
-        self.make_normal()
-
-    def get_valid_directions(self) -> list[Direction]:
-        """Return directions where the ghost can move."""
-        directions = []
-        for direction in Direction:
-            can_move = self.maze.can_move(
-                self.position.x,
-                self.position.y,
-                direction.value,
-            )
-            if can_move:
-                directions.append(direction)
-        return directions
-
-    def get_direction_from_path(
-        self, path: list[Position] | None
-    ) -> Direction:
-        """Get the direction of the first step in a path."""
-        if path is None or len(path) < 2:
+        if self.state == GhostStatu.EATEN:
             return self.direction
 
-        next_position = path[1]
-        difference_x = next_position.x - self.position.x
-        difference_y = next_position.y - self.position.y
+        return self.chase(player)
 
-        if difference_x == 1:
-            return Direction.RIGHT
-        if difference_x == -1:
-            return Direction.LEFT
-        if difference_y == 1:
-            return Direction.DOWN
-        if difference_y == -1:
-            return Direction.UP
-        return self.direction
-
-    def go_to_position(self, target: Position) -> Direction:
-        """Choose a direction that goes to a target position."""
-        try:
-            path = self.pathfinder.find_path(
-                self.position,
-                target,
-                self.maze,
-            )
-            return self.get_direction_from_path(path)
-        except (ValueError, IndexError, TypeError):
-            return self.direction
-
-    def get_distance(self, position: Position, target: Position) -> int:
-        """Return a simple distance between two positions."""
-        return abs(position.x - target.x) + abs(position.y - target.y)
+    @abstractmethod
+    def chase(self, player: PlayerData) -> Direction:
+        """Define the unique chasing strategy."""
+        pass
 
     def run_away(self, player_position: Position) -> Direction:
-        """Choose the valid direction farthest from Pac-Man."""
+        """Choose the direction farthest from Pac-Man."""
+
         directions = self.get_valid_directions()
+
         if not directions:
             return self.direction
 
         best_direction = directions[0]
-        best_distance = -1
+        max_distance = -1
 
         for direction in directions:
-            new_position = self.get_next_position(direction)
-            distance = self.get_distance(new_position, player_position)
-            if distance > best_distance:
-                best_distance = distance
+            next_position = self.get_next_position(direction)
+
+            distance = self.get_distance(
+                player_position,
+                next_position,
+            )
+
+            if distance > max_distance:
+                max_distance = distance
                 best_direction = direction
 
         return best_direction
 
+    def go_to_position(
+        self,
+        target: Position,
+        fallback: Position | None = None,
+    ) -> Direction:
+        """Find the next direction using BFS."""
+
+        path = self.pathfinder.find_path(
+            self.position,
+            target,
+            self.maze,
+        )
+
+        if (not path or len(path) < 2) and fallback is not None:
+            path = self.pathfinder.find_path(
+                self.position,
+                fallback,
+                self.maze,
+            )
+
+        if not path or len(path) < 2:
+            return self.direction
+
+        return self.get_direction_from_position(path[1])
+
+    def get_valid_directions(self) -> list[Direction]:
+        """Return directions without walls."""
+
+        moves = []
+
+        for direction in Direction:
+            if self.maze.can_move(
+                self.position.x,
+                self.position.y,
+                direction.value,
+            ):
+                moves.append(direction)
+
+        return moves
+
     def get_next_position(self, direction: Direction) -> Position:
-        """Return the position after moving one cell."""
+        """Calculate the next position without moving."""
+
         x = self.position.x
         y = self.position.y
 
-        if direction == Direction.UP:
+        if direction == Direction.RIGHT:
+            x += 1
+        elif direction == Direction.LEFT:
+            x -= 1
+        elif direction == Direction.UP:
             y -= 1
         elif direction == Direction.DOWN:
             y += 1
-        elif direction == Direction.LEFT:
-            x -= 1
-        elif direction == Direction.RIGHT:
-            x += 1
 
         return Position(x, y)
 
-    def get_position_ahead(
-        self, player_position: Position, cells: int
-    ) -> Position:
-        """Return a position ahead of Pac-Man."""
-        x = player_position.x
-        y = player_position.y
+    def get_direction_from_position(
+        self,
+        position: Position,
+    ) -> Direction:
+        """Convert the next position into a direction."""
 
-        if self.direction == Direction.UP:
-            y -= cells
-        elif self.direction == Direction.DOWN:
-            y += cells
-        elif self.direction == Direction.LEFT:
+        dx = position.x - self.position.x
+        dy = position.y - self.position.y
+
+        if dx == 1 and dy == 0:
+            return Direction.RIGHT
+        if dx == -1 and dy == 0:
+            return Direction.LEFT
+        if dx == 0 and dy == 1:
+            return Direction.DOWN
+        if dx == 0 and dy == -1:
+            return Direction.UP
+
+        return self.direction
+
+    def get_distance(
+        self,
+        position: Position,
+        target: Position,
+    ) -> int:
+        """Calculate Manhattan distance."""
+
+        return (
+            abs(position.x - target.x)
+            + abs(position.y - target.y)
+        )
+
+    def get_position_ahead(
+        self,
+        player: PlayerData,
+        cells: int,
+    ) -> Position:
+        """Calculate a target ahead of Pac-Man."""
+
+        x = player.position.x
+        y = player.position.y
+
+        if player.direction == Direction.LEFT:
             x -= cells
-        elif self.direction == Direction.RIGHT:
+        elif player.direction == Direction.RIGHT:
             x += cells
+        elif player.direction == Direction.UP:
+            y -= cells
+        elif player.direction == Direction.DOWN:
+            y += cells
 
         x = max(0, min(x, self.maze.width - 1))
         y = max(0, min(y, self.maze.height - 1))
+
         return Position(x, y)
 
-    def choose_move(self, player_position: Position) -> Direction:
-        """Choose a basic movement for the ghost."""
+    def make_weak(self) -> None:
+        """Make a normal ghost edible."""
+
+        if self.state == GhostStatu.NORMAL:
+            self.state = GhostStatu.WEAK
+
+    def make_normal(self) -> None:
+        """Restore a weak ghost to normal."""
+
         if self.state == GhostStatu.WEAK:
-            return self.run_away(player_position)
-        if self.state == GhostStatu.EATEN:
-            return self.go_to_position(self.start_position)
-        return self.go_to_position(player_position)
+            self.state = GhostStatu.NORMAL
+
+    def get_eaten(self) -> None:
+        """Mark a weak ghost as eaten."""
+
+        if self.state != GhostStatu.WEAK:
+            return
+
+        self.state = GhostStatu.EATEN
+        self.respawn_time_left = self.respawn_delay
+        self.return_to_start()
+
+    def update_respawn(self, dt: float) -> None:
+        """Update the eaten ghost's respawn timer."""
+
+        if self.state != GhostStatu.EATEN or dt < 0:
+            return
+
+        self.respawn_time_left -= dt
+
+        if self.respawn_time_left <= 0:
+            self.respawn_time_left = 0.0
+            self.state = GhostStatu.NORMAL
+
+    def reset(self) -> None:
+        """Reset the ghost completely."""
+
+        self.return_to_start()
+        self.state = GhostStatu.NORMAL
+        self.respawn_time_left = 0.0
 
 
 class FirstGhost(Ghost):
-    """Ghost that follows Pac-Man."""
+    """Chase Pac-Man directly."""
 
-    def choose_move(self, player_position: Position) -> Direction:
-        """Follow Pac-Man."""
-        return super().choose_move(player_position)
+    def chase(self, player: PlayerData) -> Direction:
+        return self.go_to_position(player.position)
 
 
 class SecondGhost(Ghost):
-    """Ghost that tries to go in front of Pac-Man."""
+    """Target 2 cells ahead of Pac-Man."""
 
-    def choose_move(self, player_position: Position) -> Direction:
-        """Go to a position two cells ahead."""
-        if self.state == GhostStatu.WEAK:
-            return self.run_away(player_position)
-        if self.state == GhostStatu.EATEN:
-            return self.go_to_position(self.start_position)
+    def chase(self, player: PlayerData) -> Direction:
+        target = self.get_position_ahead(player, 2)
 
-        target = self.get_position_ahead(player_position, 2)
-        return self.go_to_position(target)
+        return self.go_to_position(
+            target,
+            fallback=player.position,
+        )
 
 
 class ThirdGhost(Ghost):
-    """Ghost that targets a position far from Pac-Man."""
+    """Target 3 cells ahead of Pac-Man."""
 
-    def choose_move(self, player_position: Position) -> Direction:
-        """Go to a position four cells ahead."""
-        if self.state == GhostStatu.WEAK:
-            return self.run_away(player_position)
-        if self.state == GhostStatu.EATEN:
-            return self.go_to_position(self.start_position)
+    def chase(self, player: PlayerData) -> Direction:
+        target = self.get_position_ahead(player, 3)
 
-        target = self.get_position_ahead(player_position, 4)
-        return self.go_to_position(target)
+        return self.go_to_position(
+            target,
+            fallback=player.position,
+        )
 
 
 class FourthGhost(Ghost):
-    """Ghost that moves in random valid directions."""
+    """Move in a random valid direction."""
 
-    def choose_move(self, player_position: Position) -> Direction:
-        """Choose a random direction."""
-        if self.state == GhostStatu.WEAK:
-            return self.run_away(player_position)
-        if self.state == GhostStatu.EATEN:
-            return self.go_to_position(self.start_position)
-
+    def chase(self, player: PlayerData) -> Direction:
         directions = self.get_valid_directions()
-        if directions:
-            return random.choice(directions)
-        return self.direction
+
+        if not directions:
+            return self.direction
+
+        return random.choice(directions)

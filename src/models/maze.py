@@ -28,7 +28,7 @@ class Maze:
 
     def generate(self, seed: int = 0) -> None:
         """Generate a maze using the given seed."""
-        self.grid = self.generator.make_maze(seed)
+        self.grid = self.generator.make_maze(seed, seed=seed)
 
     def is_inside(self, x: int, y: int) -> bool:
         """Check if a position is inside the maze."""
