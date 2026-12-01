@@ -9,8 +9,8 @@ class Character(ABC):
     """Base class for all moving characters."""
 
     def __init__(self, start: Position, direction: Direction) -> None:
-        self.position = start
-        self.start_position = start
+        self.position: Position = start
+        self.start_position: Position = start
         self.direction = direction
 
     @abstractmethod

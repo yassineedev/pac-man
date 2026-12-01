@@ -1,3 +1,5 @@
+"""Ghost classes for the Pac-Man game."""
+
 import random
 from abc import ABC, abstractmethod
 
@@ -32,75 +34,121 @@ class Ghost(Character, ABC):
         self.respawn_time_left = 0.0
 
     def choose_move(self, player: PlayerData) -> Direction:
-        """Choose movement based on ghost state."""
+        """Choose movement depending on the ghost state."""
+
         if self.state == GhostStatu.WEAK:
             return self.run_away(player.position)
+
         if self.state == GhostStatu.EATEN:
             return self.direction
+
         return self.chase(player)
 
     @abstractmethod
     def chase(self, player: PlayerData) -> Direction:
-        """Define the unique movement strategy."""
+        """Define the unique chasing strategy."""
         pass
 
     def run_away(self, player_position: Position) -> Direction:
-        """Run away from Pac-Man when weak."""
-        #  here i get the possible position for the ghost
-        possible_position = self.get_valid_directions()
-        if not possible_position:
-            return self.direction
-        # here am going to implement manhatten algorithm
-        distance = -1
-        valid_direction = None
-        for n in possible_position:
-            n_direction = self.get_next_position(n)
-            dist = self.get_distance(player_position, n_direction)
-            if dist >= distance:
-                valid_direction = n
-                distance = dist
-        return valid_direction
+        """Choose the direction farthest from Pac-Man."""
 
-    def go_to_position(self, target: Position) -> Direction:
-        """Find a direction using BFS."""
-        pass
+        directions = self.get_valid_directions()
+
+        if not directions:
+            return self.direction
+
+        best_direction = directions[0]
+        max_distance = -1
+
+        for direction in directions:
+            next_position = self.get_next_position(direction)
+
+            distance = self.get_distance(
+                player_position,
+                next_position,
+            )
+
+            if distance > max_distance:
+                max_distance = distance
+                best_direction = direction
+
+        return best_direction
+
+    def go_to_position(
+        self,
+        target: Position,
+        fallback: Position | None = None,
+    ) -> Direction:
+        """Find the next direction using BFS."""
+
+        path = self.pathfinder.find_path(
+            self.position,
+            target,
+            self.maze,
+        )
+
+        if (not path or len(path) < 2) and fallback is not None:
+            path = self.pathfinder.find_path(
+                self.position,
+                fallback,
+                self.maze,
+            )
+
+        if not path or len(path) < 2:
+            return self.direction
+
+        return self.get_direction_from_position(path[1])
 
     def get_valid_directions(self) -> list[Direction]:
-        """Return all valid movement directions."""
+        """Return directions without walls."""
+
         moves = []
-        for d in Direction:
+
+        for direction in Direction:
             if self.maze.can_move(
-                self.position.x, self.position.y,
-                d.value
+                self.position.x,
+                self.position.y,
+                direction.value,
             ):
-                moves.append(d)
+                moves.append(direction)
+
         return moves
 
     def get_next_position(self, direction: Direction) -> Position:
-        """Calculate the next position."""
-        p = self.position
-        if direction == Direction.RIGHT:
-            p = Position(self.position.x + 1, self.position.y)
-        elif direction == Direction.LEFT:
-            p = Position(self.position.x - 1, self.position.y)
-        elif direction == Direction.UP:
-            p = Position(self.position.x, self.position.y - 1)
-        elif direction == Direction.DOWN:
-            p = Position(self.position.x, self.position.y + 1)
-        return p
+        """Calculate the next position without moving."""
 
-    def get_direction_from_position(self, position: Position) -> Direction:
-        """Get the direction from the next path position."""
-        difference_x = position.x - self.position.x
-        difference_y = position.y - self.position.y
-        if difference_x == 1:
+        x = self.position.x
+        y = self.position.y
+
+        if direction == Direction.RIGHT:
+            x += 1
+        elif direction == Direction.LEFT:
+            x -= 1
+        elif direction == Direction.UP:
+            y -= 1
+        elif direction == Direction.DOWN:
+            y += 1
+
+        return Position(x, y)
+
+    def get_direction_from_position(
+        self,
+        position: Position,
+    ) -> Direction:
+        """Convert the next position into a direction."""
+
+        dx = position.x - self.position.x
+        dy = position.y - self.position.y
+
+        if dx == 1 and dy == 0:
             return Direction.RIGHT
-        if difference_x == -1:
+        if dx == -1 and dy == 0:
             return Direction.LEFT
-        if difference_y == 1:
+        if dx == 0 and dy == 1:
             return Direction.DOWN
-        if difference_y == -1:
+        if dx == 0 and dy == -1:
             return Direction.UP
+
         return self.direction
 
     def get_distance(
@@ -109,16 +157,22 @@ class Ghost(Character, ABC):
         target: Position,
     ) -> int:
         """Calculate Manhattan distance."""
-        return abs(position.x - target.x) + abs(position.y - target.y)
+
+        return (
+            abs(position.x - target.x)
+            + abs(position.y - target.y)
+        )
 
     def get_position_ahead(
         self,
         player: PlayerData,
         cells: int,
     ) -> Position:
-        """Find a position ahead of Pac-Man."""
-        x, y = player.position.x, player.position.y
-        # here i should check for the direction of the player
+        """Calculate a target ahead of Pac-Man."""
+
+        x = player.position.x
+        y = player.position.y
+
         if player.direction == Direction.LEFT:
             x -= cells
         elif player.direction == Direction.RIGHT:
@@ -127,122 +181,92 @@ class Ghost(Character, ABC):
             y -= cells
         elif player.direction == Direction.DOWN:
             y += cells
+
         x = max(0, min(x, self.maze.width - 1))
         y = max(0, min(y, self.maze.height - 1))
+
         return Position(x, y)
 
     def make_weak(self) -> None:
+        """Make a normal ghost edible."""
+
         if self.state == GhostStatu.NORMAL:
             self.state = GhostStatu.WEAK
 
     def make_normal(self) -> None:
-        self.state = GhostStatu.NORMAL
+        """Restore a weak ghost to normal."""
+
+        if self.state == GhostStatu.WEAK:
+            self.state = GhostStatu.NORMAL
 
     def get_eaten(self) -> None:
+        """Mark a weak ghost as eaten."""
+
+        if self.state != GhostStatu.WEAK:
+            return
+
         self.state = GhostStatu.EATEN
         self.respawn_time_left = self.respawn_delay
+        self.return_to_start()
 
     def update_respawn(self, dt: float) -> None:
-        if self.state != GhostStatu.EATEN:
+        """Update the eaten ghost's respawn timer."""
+
+        if self.state != GhostStatu.EATEN or dt < 0:
             return
-        self.position = self.start_position
-        if dt < 0:
-            return
+
         self.respawn_time_left -= dt
+
         if self.respawn_time_left <= 0:
-            self.respawn_time_left = 0
-            self.make_normal()
+            self.respawn_time_left = 0.0
+            self.state = GhostStatu.NORMAL
 
     def reset(self) -> None:
+        """Reset the ghost completely."""
+
         self.return_to_start()
-        self.make_normal()
-        self.respawn_time_left = 0
+        self.state = GhostStatu.NORMAL
+        self.respawn_time_left = 0.0
 
 
 class FirstGhost(Ghost):
     """Chase Pac-Man directly."""
-    def __init__(
-                self,
-                start: Position,
-                color: str,
-                maze: Maze
-    ):
-        super().__init__(start, color, maze)
 
     def chase(self, player: PlayerData) -> Direction:
-        """Chase the player directly"""
-        p = player.position
-        path = self.pathfinder.find_path(self.position, p, self.maze)
-        if not path or len(path) < 2:
-            return self.direction
-        next_p = path[1]
-        return self.get_direction_from_position(next_p)
+        return self.go_to_position(player.position)
 
 
 class SecondGhost(Ghost):
     """Target 2 cells ahead of Pac-Man."""
-    def __init__(
-            self,
-            start: Position,
-            color: str,
-            maze: Maze
-    ):
-        super().__init__(start, color, maze)
 
     def chase(self, player: PlayerData) -> Direction:
-        """Find path to the player ahead of 2 cells"""
-        p = self.get_position_ahead(player, 2)
-        path = self.pathfinder.find_path(self.position, p, self.maze)
-        if not path or len(path) < 2:
-            path = self.pathfinder.find_path(
-                self.position,
-                player.position,
-                self.maze,
-            )
-        if not path or len(path) < 2:
-            return self.direction
-        next_p = path[1]
-        return self.get_direction_from_position(next_p)
+        target = self.get_position_ahead(player, 2)
+
+        return self.go_to_position(
+            target,
+            fallback=player.position,
+        )
 
 
 class ThirdGhost(Ghost):
     """Target 3 cells ahead of Pac-Man."""
-    def __init__(
-                self,
-                start: Position,
-                color: str,
-                maze: Maze
-    ):
-        super().__init__(start, color, maze)
 
     def chase(self, player: PlayerData) -> Direction:
-        """ find path to the player ahead of 3 cells"""
-        p = self.get_position_ahead(player, 3)
-        path = self.pathfinder.find_path(self.position, p, self.maze)
-        if not path or len(path) < 2:
-            path = self.pathfinder.find_path(
-                self.position,
-                player.position,
-                self.maze,
-            )
-        if not path or len(path) < 2:
-            return self.direction
-        next_p = path[1]
-        return self.get_direction_from_position(next_p)
+        target = self.get_position_ahead(player, 3)
+
+        return self.go_to_position(
+            target,
+            fallback=player.position,
+        )
 
 
 class FourthGhost(Ghost):
-    """Move randomly."""
-    def __init__(
-            self,
-            start: Position,
-            color: str,
-            maze: Maze
-    ):
-        super().__init__(start, color, maze)
+    """Move in a random valid direction."""
 
     def chase(self, player: PlayerData) -> Direction:
         directions = self.get_valid_directions()
+
         if not directions:
             return self.direction
+
         return random.choice(directions)

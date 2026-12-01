@@ -1,5 +1,5 @@
 import random
-from typing import List, Set, Tuple, Union
+from typing import List, Set
 
 from src.models.maze import Maze
 from src.shared.game_data import Position
@@ -12,9 +12,7 @@ class PacgumManager:
     def __init__(
             self,
             maze: Maze,
-            protected_positions: Set[
-                Union[Position, Tuple[int, int]]
-            ],
+            protected_positions: set[tuple[int, int]],
             player_start: Position,
     ) -> None:
         """init the atrributes needed"""

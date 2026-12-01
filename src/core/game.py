@@ -11,6 +11,7 @@ from enum import Enum
 from src.core.level import LevelManager
 from src.shared.errors import BackendError
 from src.services.highscore import HighScoreService
+import math
 
 
 class GameState(Enum):
@@ -76,6 +77,7 @@ class Game:
         self.invincible = False
         self.ghosts_frozen = False
         self.fast_player = False
+        self._apply_player_speed()
         self.score_submitted = False
         self.highscore_service.load_scores()
 
@@ -85,107 +87,169 @@ class Game:
 
     def update(self, time_passed: float) -> None:
         """Update timers, characters, pacgums, and collisions."""
+
         if isinstance(time_passed, bool) or not isinstance(
             time_passed, (int, float)
         ):
             raise BackendError("The passed time must be a number.")
+
         if self.state != GameState.PLAYING:
             return
 
-        if time_passed < 0:
-            return
+        if not math.isfinite(time_passed) or time_passed < 0:
+            raise BackendError("Invalid elapsed time.")
 
-        player_position_before = self.level_manager.player.position
+        # Get player before updating movement
+        player = self.level_manager.player
+
+        if player is None:
+            raise BackendError("Player is not initialized.")
+
+        player_position_before = player.position
+
         ghost_positions_before = {
             id(ghost): ghost.position
             for ghost in self.level_manager.ghosts
         }
 
-        self.level_manager.update(time_passed, not self.ghosts_frozen)
+        # Update level and character movement
+        self.level_manager.update(
+            time_passed,
+            not self.ghosts_frozen,
+        )
 
+        # Get updated objects
         player = self.level_manager.player
+
+        if player is None:
+            raise BackendError("Player is not initialized after update.")
+
+        player_position = player.position
         ghosts = self.level_manager.ghosts
 
-        # update protection time if it's enabled
+        # Update collision protection timer
         if self.protection_left > 0:
-            self.protection_left -= time_passed
-            if self.protection_left <= 0:
-                self.protection_left = 0.0
-        # power mode logic
+            self.protection_left = max(
+                0.0,
+                self.protection_left - time_passed,
+            )
+
+        # Update power mode timer
         if self.power_mode:
             self.power_mode_time_left -= time_passed
+
             if self.power_mode_time_left <= 0:
-                self.power_mode_time_left = 0
+                self.power_mode_time_left = 0.0
                 self.power_mode = False
+
                 for ghost in ghosts:
                     if ghost.state == GhostStatu.WEAK:
                         ghost.make_normal()
-        normal_eaten, power_eaten = self.level_manager.collect_pacgums(
-            player.position
+
+        # Collect pacgums
+        normal_eaten, power_eaten = (
+            self.level_manager.collect_pacgums(player_position)
         )
+
         if normal_eaten:
             self.score_manager.add_pacgum_score()
+
         if power_eaten:
             self.score_manager.add_power_pacgum_score()
+
             self.power_mode = True
             self.power_mode_time_left = self.power_mode_duration
+
             for ghost in ghosts:
                 if ghost.state == GhostStatu.NORMAL:
                     ghost.make_weak()
-        # check if there is a collision between the player and the ghosts
+
+        # Check collisions
         for ghost in ghosts:
-            same_cell = player.position == ghost.position
+            same_cell = player_position == ghost.position
+
             crossed_paths = (
                 player_position_before == ghost.position
-                and player.position == ghost_positions_before[id(ghost)]
+                and player_position
+                == ghost_positions_before.get(id(ghost))
             )
+
             if not same_cell and not crossed_paths:
                 continue
+
+            # Already eaten ghosts cannot hurt Pac-Man
+            if ghost.state == GhostStatu.EATEN:
+                continue
+
+            # Pac-Man eats weak ghosts
             if ghost.state == GhostStatu.WEAK:
                 ghost.get_eaten()
                 self.score_manager.add_ghost_score()
                 continue
-            if ghost.state == GhostStatu.EATEN:
+
+            # Invincibility and temporary protection
+            if self.invincible or self.protection_left > 0:
                 continue
-            if self.invincible:
-                continue
-            if self.protection_left > 0:
-                continue
+
+            # Pac-Man loses a life
             self.lives -= 1
-            self.protection_left = self.protection_duration
-            self.level_manager.reset_characters()
+
             if self.lives <= 0:
                 self.state = GameState.GAMEOVER
                 return
+
+            self.level_manager.reset_characters()
+
+            self.protection_left = self.protection_duration
+
+            self.power_mode = False
+            self.power_mode_time_left = 0.0
+
             break
 
+        # Handle level time limit
         if self.level_manager.level_time <= 0:
             self.lives -= 1
+
             if self.lives <= 0:
                 self.state = GameState.GAMEOVER
                 return
 
             self.level_manager.reset_characters()
             self.level_manager.reset_level_timer()
+
+            self.protection_left = self.protection_duration
+
             self.power_mode = False
             self.power_mode_time_left = 0.0
+
             return
 
+        # Check level completion
         if self.level_manager.is_level_done():
             if self.level_manager.next_level():
                 self.power_mode = False
                 self.power_mode_time_left = 0.0
+                self.protection_left = 0.0
+
                 self._apply_player_speed()
             else:
                 self.state = GameState.VICTORY
 
     def move_player(self, direction: Direction) -> None:
-        """Move Pac-Man when the game is being played."""
+        """Store the player's requested direction."""
         if self.state != GameState.PLAYING:
             return
+
         if not isinstance(direction, Direction):
             raise BackendError("The player direction is not valid.")
-        self.level_manager.player.set_direction(direction)
+
+        player = self.level_manager.player
+
+        if player is None:
+            raise BackendError("Player is not initialized.")
+
+        player.set_direction(direction)
 
     def pause_game(self) -> None:
         """Pause an active game."""
@@ -268,11 +332,6 @@ class Game:
         The complete version should recreate the current level, reset the
         score and lives, and put every character at its starting position.
         """
-        # Logic to write:
-        # - Reset the state to ``menu`` or ``playing`` according to the UI.
-        # - Reset lives, level, score, and timer.
-        # - Reset the player and every ghost.
-        # - Recreate the pacgums for the new level.
         self.state = GameState.MENU
         self.lives = self.game_conf.lives
         self.score_manager.total_score = 0
@@ -280,18 +339,29 @@ class Game:
         self.invincible = False
         self.ghosts_frozen = False
         self.fast_player = False
+        self._apply_player_speed()
         self.score_submitted = False
         self.level_manager.current_level = 0
         self.level_manager.start_level()
 
     def get_game_data(self) -> GameData:
-        """Return an immutable snapshot for the UI.
+        """Return an immutable snapshot for the UI."""
 
-        Build ``PlayerData`` and ``GhostData`` values here. Copy the maze,
-        pacgum positions, score, lives, level, timer, and state into a
-        ``GameData`` object. The UI must receive data, not game objects.
-        """
+        player = self.level_manager.player
+        maze = self.level_manager.maze
+        pacgum = self.level_manager.pacgum
+
+        if player is None:
+            raise BackendError("Player is not initialized.")
+
+        if maze is None:
+            raise BackendError("Maze is not initialized.")
+
+        if pacgum is None:
+            raise BackendError("Pacgum manager is not initialized.")
+
         ghost_data = []
+
         for number, ghost in enumerate(self.level_manager.ghosts):
             ghost_data.append(
                 GhostData(
@@ -303,14 +373,14 @@ class Game:
             )
 
         return GameData(
-            maze=tuple(tuple(row) for row in self.level_manager.maze.grid),
+            maze=tuple(tuple(row) for row in maze.grid),
             player=PlayerData(
-                position=self.level_manager.player.position,
-                direction=self.level_manager.player.direction,
+                position=player.position,
+                direction=player.direction,
             ),
             ghosts=tuple(ghost_data),
-            pacgums=tuple(self.level_manager.pacgum.pacgums),
-            power_pacgums=tuple(self.level_manager.pacgum.power_pacgum),
+            pacgums=tuple(pacgum.pacgums),
+            power_pacgums=tuple(pacgum.power_pacgum),
             score=self.score_manager.total_score,
             lives=self.lives,
             level=self.level_manager.current_level + 1,
@@ -326,20 +396,3 @@ class Game:
             fast_player=self.fast_player,
             highscores=tuple(self.get_highscores()),
         )
-
-    # def use_cheat(self, cheat_name: str) -> None:
-    #     """Apply a named peer-review cheat.
-
-    #     Cheats should be handled in this class only. Later, support the
-    #     agreed names such as ``invincible``, ``freeze_ghosts``,
-    #     ``extra_life``, ``skip_level``, and ``fast_player``.
-    #     """
-    #     # Logic to write:
-    #     # - Compare ``cheat_name`` with the agreed cheat commands.
-    #     # - ``extra_life`` increases lives.
-    #     # - ``invincible`` prevents dangerous collision effects.
-    #     # - ``freeze_ghosts`` stops ghost movement.
-    #     # - ``skip_level`` completes the current level.
-    #     # - ``fast_player`` changes the movement speed.
-    #     if self.state != GameState.
-    #     pass

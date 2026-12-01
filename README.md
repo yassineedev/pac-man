@@ -239,8 +239,6 @@ project developer.
 
 ## Current limitations
 
-- The current `config.json` contains 3 levels; the subject requires at least
-  10 levels, so 7 more configured levels must be added.
 - The official view classes and application entry point are not complete.
 - The `pacgum` configuration value is parsed but normal pacgums currently use
   random 50% selection of valid corridor cells.

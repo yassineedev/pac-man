@@ -28,9 +28,9 @@ class LevelManager:
             (FourthGhost, "orange"),
         ]
         self.ghosts: list[Ghost] = []
-        self.maze = None
-        self.player = None
-        self.pacgum = None
+        self.maze: Maze | None = None
+        self.player: Player | None = None
+        self.pacgum: PacgumManager | None = None
         self.level_time: float = 0.0
         self.player_move_interval = 0.2
         self.player_move_timer = 0.0
@@ -46,8 +46,9 @@ class LevelManager:
             raise BackendError("The requested level does not exist.") from None
         # here i generate the maze
         try:
-            self.maze: Maze = Maze(level.width, level.height)
-            self.maze.generate(level.seed)
+            self.maze = Maze(level.width, level.height)
+            maze_seed = 1 if self.current_level == 0 else level.seed
+            self.maze.generate(maze_seed)
         except (ValueError, TypeError, IndexError) as error:
             raise BackendError("I could not create the level maze.") from error
         # here i should create spawnmanager
