@@ -45,7 +45,7 @@ class HighScoreService:
             return []
         return data
 
-    def _make_score(self, name, score) -> HighScore:
+    def _make_score(self, name: str, score: int) -> HighScore:
         """Create one validated score."""
         if isinstance(name, str):
             name = name.strip()
@@ -68,16 +68,22 @@ class HighScoreService:
     def load_scores(self) -> list[HighScore]:
         """Read valid saved scores."""
         loaded_scores: list[HighScore] = []
+
         for item in self._read_file():
             if not isinstance(item, dict):
                 continue
+
+            name = item.get("name")
+            score = item.get("score")
+
+            if not isinstance(name, str) or not isinstance(score, int):
+                continue
+
             try:
-                highscore = self._make_score(
-                    item.get("name"),
-                    item.get("score"),
-                )
+                highscore = self._make_score(name, score)
             except BackendError:
                 continue
+
             loaded_scores.append(highscore)
 
         self.scores = self._sort_scores(loaded_scores)

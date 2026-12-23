@@ -16,5 +16,11 @@ clean:
 	find . -type f -name '*.pyc' -delete
 
 lint:
-	$(PYTHON) -m flake8 src pac-man.py
-	$(PYTHON) -m mypy src pac-man.py --check-untyped-defs
+	$(PYTHON) -m flake8 . --extend-exclude=venv,.venv,mazegenerator
+	$(PYTHON) -m mypy . \
+		--config-file mypy.ini \
+		--warn-return-any \
+		--warn-unused-ignores \
+		--ignore-missing-imports \
+		--disallow-untyped-defs \
+		--check-untyped-defs

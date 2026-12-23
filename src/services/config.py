@@ -63,7 +63,7 @@ class ConfigService:
         default: int,
         minimum: int = 0,
         maximum: int | None = None,
-    ) -> int:
+    ) -> Any:
         """Read one integer or return its safe default."""
         if name not in values:
             raise BackendError(f"The config is missing '{name}'.")
