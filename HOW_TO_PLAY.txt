@@ -1,0 +1,47 @@
+PAC-MAN
+=======
+
+Start: run "pac-man" (Windows: "pac-man.exe"), or press Launch in the
+itch.io app.
+
+CONTROLS
+  Menus          Up / Down (or W / S), Enter or Space to confirm
+  Move           Arrow keys or WASD
+  Pause / resume Esc
+  Back           Esc (highscores and instructions)
+  End of game    Type your name (10 characters max), then Enter.
+                 Esc returns to the menu without saving.
+
+RULES
+  Eat all the pacgums to finish a level. Finish every level to win.
+  Power pacgums make the ghosts edible for a short time.
+  Touching a normal ghost, or running out of time, costs one life.
+
+CHEAT MODE (during a game)
+  I  Invincibility on / off
+  F  Freeze ghosts on / off
+  E  Extra life
+  P  Fast player on / off
+  L  Skip level
+
+CONFIGURATION
+  Edit "config.json" next to the game, then restart.
+  Lines starting with # or // are comments.
+    highscore_filename       where scores are saved
+    lives                    starting lives (at least 1)
+    pacgum                   number of pacgums
+    points_per_pacgum        score for a pacgum
+    points_per_super_pacgum  score for a power pacgum
+    points_per_ghost         score for an edible ghost
+    levels                   list of levels, each with:
+      width, height          7 to 25
+      seed                   maze seed (at least 1)
+      level_max_time         seconds
+
+  To use another config file: ./pac-man my_config.json
+
+HIGHSCORES
+  A relative highscore_filename is stored in your user folder:
+    Linux    ~/.local/share/pac-man/
+    Windows  %APPDATA%\pac-man\
+    macOS    ~/Library/Application Support/pac-man/

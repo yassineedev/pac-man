@@ -55,6 +55,31 @@ The debug window supports:
 - V: faster player movement
 - Escape: quit
 
+## Packaging and itch.io
+
+The game is packaged with PyInstaller (`pac-man.spec`, driven by
+`package.py`). PyInstaller only builds for the system it runs on, so build on
+Linux for a Linux package and on Windows for a Windows package.
+
+```bash
+make install
+make package
+```
+
+This creates the game folder `dist/pac-man/` and `dist/pac-man-<system>.zip`.
+The folder contains the executable, `config.json`, `HOW_TO_PLAY.txt` and the
+`.itch.toml` launch manifest. Players do not need Python.
+
+To upload it:
+
+1. Create a project on itch.io. Set the price to free and the visibility to
+   draft or restricted.
+2. Install [butler](https://itch.io/docs/butler/) and run `butler login`.
+3. Run `make publish ITCH_TARGET=your-user/pac-man`.
+
+The packaged game uses the `config.json` next to the executable when no
+argument is given, and saves highscores in the user's data folder.
+
 ## Configuration
 
 The game reads `config.json`. Full-line `#` and `//` comments are accepted.

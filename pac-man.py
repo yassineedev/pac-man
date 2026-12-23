@@ -10,6 +10,7 @@ try:
     from src.core.game import Game, GameState
     from src.views.game_view import GameView
     from src.shared.errors import BackendError
+    from src.services.paths import default_config_path, is_packaged
     from src.views.input_handler import InputHandler
     from src.views.menu import MainMenu, MenuAction
     from src.views.screens import (
@@ -249,7 +250,13 @@ class PacManApp:
 def main() -> int:
     """Validate arguments and launch the application."""
 
-    if len(sys.argv) != 2:
+    args = sys.argv[1:]
+
+    # itch.io launches the packaged game without arguments.
+    if not args and is_packaged():
+        args = [default_config_path()]
+
+    if len(args) != 1:
         print(
             f"Usage: python3 {sys.argv[0]} <config.json>",
             file=sys.stderr,
@@ -259,7 +266,7 @@ def main() -> int:
     app: PacManApp | None = None
 
     try:
-        app = PacManApp(sys.argv[1])
+        app = PacManApp(args[0])
         app.run()
         return 0
 

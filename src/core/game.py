@@ -11,6 +11,7 @@ from enum import Enum
 from src.core.level import LevelManager
 from src.shared.errors import BackendError
 from src.services.highscore import HighScoreService
+from src.services.paths import resolve_highscore_path
 import math
 
 
@@ -32,7 +33,7 @@ class Game:
         config_service = ConfigService()
         self.game_conf: GameConfig = config_service.load_config(config_path)
         self.highscore_service = HighScoreService(
-            self.game_conf.highscore_filename
+            resolve_highscore_path(self.game_conf.highscore_filename)
         )
         self.highscore_service.load_scores()
         self.level_manager = LevelManager(self.game_conf)
