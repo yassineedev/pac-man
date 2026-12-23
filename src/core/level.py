@@ -183,9 +183,7 @@ class LevelManager:
         self.player_move_timer = 0
         self.ghost_move_timer = 0
         for ghost in self.ghosts:
-            ghost.make_normal()
-            ghost.return_to_start()
-            ghost.respawn_time_left = 0
+            ghost.reset()
 
     def reset_level_timer(self) -> None:
         """Reset the timer of the current level."""

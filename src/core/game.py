@@ -183,6 +183,7 @@ class Game:
 
             # Pac-Man eats weak ghosts
             if ghost.state == GhostStatu.WEAK:
+
                 ghost.get_eaten()
                 self.score_manager.add_ghost_score()
                 continue

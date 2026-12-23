@@ -402,7 +402,6 @@ def main() -> None:
                     direction = input_handler.get_direction(key_name)
                     if direction is not None:
                         game.move_player(direction)
-
         game.update(time_passed)
         data = game.get_game_data()
         if (
