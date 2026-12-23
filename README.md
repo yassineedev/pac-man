@@ -118,9 +118,24 @@ Each level contains:
   their configured seeds.
 - `level_max_time`: time limit in seconds.
 
-The configuration service raises a clear backend error for missing files,
-invalid JSON, missing values, wrong types, and values outside the allowed
-limits. This prevents the game from starting with a broken configuration.
+A missing value or a value of the wrong type is replaced by its default. A
+number outside its limits is clamped to the nearest limit. A warning is printed
+for each problem and the game continues. Unknown keys are ignored. Only a file
+that cannot be read or is not valid JSON stops the game, with a clear message.
+
+| Key | Default | Limits |
+| --- | --- | --- |
+| `highscore_filename` | `data/highscores.json` | non-empty string |
+| `lives` | 3 | 1 to 99 |
+| `pacgum` | 42 | 0 to 10000 |
+| `points_per_pacgum` | 10 | 0 to 1000000 |
+| `points_per_super_pacgum` | 50 | 0 to 1000000 |
+| `points_per_ghost` | 200 | 0 to 1000000 |
+| `width`, `height` | 15 | 7 to 25 |
+| `seed` | level number | 1 to 2147483647 |
+| `level_max_time` | 90 | 1 to 3600 |
+
+If fewer than 10 levels are listed, default levels are added up to 10.
 
 ## Highscore
 
@@ -192,7 +207,7 @@ Ghost collisions support same-cell and crossing movement checks.
 The backend includes limits to avoid invalid or unsafe states:
 
 - Maze dimensions are limited to `7` through `25`.
-- Missing or invalid configuration raises a readable error.
+- Missing or invalid configuration values fall back to safe defaults.
 - Invalid player directions and invalid update times are rejected.
 - Invalid spawn positions raise an error instead of silently creating a bad
   level.

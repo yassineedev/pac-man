@@ -1,6 +1,7 @@
 
 """Main entry point for the Pac-Man application."""
 
+import logging
 import sys
 import traceback
 
@@ -182,7 +183,10 @@ class PacManApp:
         )
 
         if name:
-            self.game.save_final_score(name)
+            try:
+                self.game.save_final_score(name)
+            except BackendError as error:
+                print(f"Backend Error: {error}", file=sys.stderr)
             self.game.restart_game()
 
     def update(self, dt: float) -> None:
@@ -262,6 +266,8 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1
+
+    logging.basicConfig(format="%(message)s")
 
     app: PacManApp | None = None
 
