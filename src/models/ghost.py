@@ -13,6 +13,7 @@ from src.shared.game_data import (
     PlayerData,
 )
 
+
 class Ghost(Character, ABC):
     """Base class for all ghosts."""
 

@@ -10,7 +10,7 @@ SELECTED_COLOR = (255, 255, 0)
 
 class MenuAction(Enum):
     """The choices of the main menu."""
-    START = "Start Game" 
+    START = "Start Game"
     HIGHSCORES = "Highscores"
     INSTRUCTIONS = "Instructions"
     EXIT = "Exit"
@@ -23,7 +23,7 @@ class MainMenu:
         self.items = list(MenuAction)
         self.selected = 0
         self.title_font = pygame.font.Font(None, 96)
-        self.item_font =  pygame.font.Font(None, 48)
+        self.item_font = pygame.font.Font(None, 48)
 
     def draw(self, screen: pygame.Surface) -> None:
         """Draw the menu."""

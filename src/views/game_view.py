@@ -1,7 +1,7 @@
 """Draw the game with Pygame."""
 
 from src.shared.game_data import GameData, GhostStatu, Direction
-from src.views.layout import Layout, compute_layout
+from src.views.layout import Layout, LayoutTool
 from pygame.math import Vector2
 import pygame
 import math
@@ -55,7 +55,7 @@ class GameView:
         cell_size: int,
         interval: float,
         dt: float,
-        ) -> tuple[int, int]:
+    ) -> tuple[int, int]:
         """Smoothly animate a character between cell centers."""
         target = Vector2(center)
         animation = self._animations.get(key)
@@ -88,7 +88,8 @@ class GameView:
         rows = len(game_data.maze)
         cols = len(game_data.maze[0])
         width, height = self.screen.get_size()
-        layout = compute_layout(rows, cols, width, height, HUD_HEIGHT)
+        layout = LayoutTool.compute_layout(
+            rows, cols, width, height, HUD_HEIGHT)
         context = (
             width,
             height,
@@ -114,20 +115,28 @@ class GameView:
                 x, y = layout.cell_origin(col, row)
                 # north wall check
                 if cell & 1:
-                    pygame.draw.line(self.screen, WALL_COLOR,
-                                    (x, y), (x + size, y), WALL_WIDTH)
+                    pygame.draw.line(
+                        self.screen, WALL_COLOR,
+                        (x, y), (x + size, y), WALL_WIDTH
+                    )
                 # east wall check
                 if cell & 2:
-                    pygame.draw.line(self.screen, WALL_COLOR, (x + size, y),
-                                    (x + size, y + size), WALL_WIDTH)
+                    pygame.draw.line(
+                        self.screen, WALL_COLOR, (x + size, y),
+                        (x + size, y + size), WALL_WIDTH
+                    )
                 # south wall check
                 if cell & 4:
-                    pygame.draw.line(self.screen, WALL_COLOR, (x, y + size),
-                                    (x + size, y + size), WALL_WIDTH)
+                    pygame.draw.line(
+                        self.screen, WALL_COLOR, (x, y + size),
+                        (x + size, y + size), WALL_WIDTH
+                    )
                 # west wall check
                 if cell & 8:
-                    pygame.draw.line(self.screen, WALL_COLOR, (x, y),
-                                    (x, y + size), WALL_WIDTH)
+                    pygame.draw.line(
+                        self.screen, WALL_COLOR, (x, y),
+                        (x, y + size), WALL_WIDTH
+                    )
         for pos in game_data.pacgums:
             center = layout.cell_center(pos.x, pos.y)
             radius = max(1, size // 8)
@@ -140,7 +149,7 @@ class GameView:
     def draw_player(
         self, game_data: GameData, layout: Layout,
         dt: float = 0.0
-        ) -> None:
+    ) -> None:
         """Draw Pac-Man."""
         player = game_data.player
         target_center = layout.cell_center(
@@ -279,7 +288,6 @@ class GameView:
                 mouth_points,
                 max(1, radius // 10),
             )
-
 
     def draw_ghosts(
         self,

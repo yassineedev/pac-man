@@ -21,10 +21,12 @@ class Screen(ABC):
         """Draw this screen."""
         pass
 
+
 class PauseAction(Enum):
     """The choices of the pause menu."""
     RESUME = "Resume"
     MAIN_MENU = "Main Menu"
+
 
 class PauseScreen(Screen):
     """Show the pause screen."""
@@ -65,6 +67,7 @@ class PauseScreen(Screen):
             y = height // 2 + i * (height // 10)
             screen.blit(image, image.get_rect(
                 center=(center_x, y)))
+
 
 class EndScreen(Screen):
     """Show the win or game-over screen."""

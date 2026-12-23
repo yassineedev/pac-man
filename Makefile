@@ -18,6 +18,3 @@ clean:
 lint:
 	$(PYTHON) -m flake8 src pac-man.py
 	$(PYTHON) -m mypy src pac-man.py --check-untyped-defs
-
-test:
-	$(PYTHON) -m pytest tests
