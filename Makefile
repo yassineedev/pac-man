@@ -1,6 +1,6 @@
 PYTHON = python3
 
-.PHONY: install run debug clean lint test
+.PHONY: install run debug clean lint test package publish
 
 install:
 	$(PYTHON) -m pip install -r requirements.txt
@@ -11,7 +11,15 @@ run:
 debug:
 	$(PYTHON) -m pdb pac-man.py config.json
 
+package:
+	$(PYTHON) package.py
+
+# Usage: make publish ITCH_TARGET=your-user/pac-man
+publish: package
+	$(PYTHON) package.py --publish "$(ITCH_TARGET)"
+
 clean:
+	rm -rf build dist
 	find . -type d -name __pycache__ -prune -exec rm -rf {} +
 	find . -type f -name '*.pyc' -delete
 
