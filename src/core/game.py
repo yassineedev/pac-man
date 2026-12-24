@@ -206,7 +206,6 @@ class Game:
             self.level_manager.reset_characters()
             self.level_manager.reset_level_timer()
 
-
             self.power_mode = False
             self.power_mode_time_left = 0.0
 
