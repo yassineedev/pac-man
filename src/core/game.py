@@ -23,6 +23,10 @@ class GameState(Enum):
     VICTORY = "VICTORY"
 
 
+# Distance in cells under which Pac-Man and a ghost touch.
+COLLISION_DISTANCE = 0.6
+
+
 class Game:
     """Keep all game objects and game rules together."""
 
@@ -106,13 +110,6 @@ class Game:
         if player is None:
             raise BackendError("Player is not initialized.")
 
-        player_position_before = player.position
-
-        ghost_positions_before = {
-            id(ghost): ghost.position
-            for ghost in self.level_manager.ghosts
-        }
-
         # Update level and character movement
         self.level_manager.update(
             time_passed,
@@ -165,17 +162,16 @@ class Game:
                 if ghost.state == GhostStatu.NORMAL:
                     ghost.make_weak()
 
-        # Check collisions
+        # Check collisions where the characters are drawn
+        player_spot = player.visual_position(
+            self.level_manager.player_progress()
+        )
+        ghost_progress = self.level_manager.ghost_progress()
+
         for ghost in ghosts:
-            same_cell = player_position == ghost.position
+            ghost_spot = ghost.visual_position(ghost_progress)
 
-            crossed_paths = (
-                player_position_before == ghost.position
-                and player_position
-                == ghost_positions_before.get(id(ghost))
-            )
-
-            if not same_cell and not crossed_paths:
+            if math.dist(player_spot, ghost_spot) >= COLLISION_DISTANCE:
                 continue
 
             # Already eaten ghosts cannot hurt Pac-Man
@@ -363,6 +359,7 @@ class Game:
             raise BackendError("Pacgum manager is not initialized.")
 
         ghost_data = []
+        ghost_progress = self.level_manager.ghost_progress()
 
         for number, ghost in enumerate(self.level_manager.ghosts):
             ghost_data.append(
@@ -371,14 +368,23 @@ class Game:
                     position=ghost.position,
                     direction=ghost.direction,
                     state=ghost.state.value,
+                    visual=ghost.visual_position(ghost_progress),
                 )
             )
+
+        player_progress = self.level_manager.player_progress()
 
         return GameData(
             maze=tuple(tuple(row) for row in maze.grid),
             player=PlayerData(
                 position=player.position,
                 direction=player.direction,
+                visual=player.visual_position(player_progress),
+                step_progress=(
+                    player_progress
+                    if player.previous_position != player.position
+                    else None
+                ),
             ),
             ghosts=tuple(ghost_data),
             pacgums=tuple(pacgum.pacgums),
@@ -389,8 +395,6 @@ class Game:
             time_left=self.level_manager.level_time,
             state=self.state.value,
             cheat_mode=self.cheat_mode,
-            player_move_time=self.level_manager.player_move_interval,
-            ghost_move_time=self.level_manager.ghost_move_interval,
             power_mode=self.power_mode,
             power_mode_time_left=self.power_mode_time_left,
             invincible=self.invincible,

@@ -25,14 +25,6 @@ class Player(Character):
         """Set the direction chosen by the player."""
         self.input_direction = direction
 
-    def reset_position(self) -> None:
-        """Move the player back to the starting position."""
-        self.position = self.start_position
-
-    def return_to_start(self) -> None:
-        """Move the player back to the start."""
-        self.reset_position()
-
     def player_data(self) -> PlayerData:
         """return player data"""
         return PlayerData(

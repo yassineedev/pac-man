@@ -70,7 +70,7 @@ class PacManApp:
                 break
 
             self.update(dt)
-            self.render(dt)
+            self.render()
 
             pygame.display.flip()
 
@@ -201,7 +201,7 @@ class PacManApp:
         ):
             self.end_screen_initialized = False
 
-    def render(self, dt: float) -> None:
+    def render(self) -> None:
         """Draw the currently active screen."""
 
         if self.show_instructions:
@@ -218,16 +218,10 @@ class PacManApp:
             self.menu.draw(self.view.screen)
 
         elif state == GameState.PLAYING:
-            self.view.draw_game(
-                self.game.get_game_data(),
-                dt,
-            )
+            self.view.draw_game(self.game.get_game_data())
 
         elif state == GameState.PAUSED:
-            self.view.draw_game(
-                self.game.get_game_data(),
-                0.0,
-            )
+            self.view.draw_game(self.game.get_game_data())
             self.pause_screen.draw(self.view.screen)
 
         elif state in (GameState.GAMEOVER, GameState.VICTORY):

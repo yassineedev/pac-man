@@ -23,12 +23,11 @@ class Layout:
         x, y = self.cell_origin(col, row)
         return (x, y, self.cell_size, self.cell_size)
 
-    def cell_center(self, col: int, row: int) -> tuple[int, int]:
-        """returns the pixel center of the cell."""
-        x, y = self.cell_origin(col, row)
-        x1 = x + (self.cell_size // 2)
-        y1 = y + (self.cell_size // 2)
-        return (x1, y1)
+    def cell_center(self, col: float, row: float) -> tuple[int, int]:
+        """returns the pixel center of a cell, or of a point between two."""
+        x = self.maze_offset_x + col * self.cell_size + self.cell_size // 2
+        y = self.maze_offset_y + row * self.cell_size + self.cell_size // 2
+        return (round(x), round(y))
 
 
 class LayoutTool:

@@ -2,7 +2,6 @@
 
 from src.shared.game_data import GameData, GhostStatu, Direction
 from src.views.layout import Layout, LayoutTool
-from pygame.math import Vector2
 import pygame
 import math
 
@@ -42,68 +41,18 @@ class GameView:
         self.clock = pygame.time.Clock()
         self.font = pygame.font.Font(None, 28)
         self.small_font = pygame.font.Font(None, 24)
-        self._animations: dict[
-            str, tuple[Vector2, Vector2, float]
-        ] = {}
-        self._last_layout: tuple[int, int, int, int, int] | None = None
-        self._last_ghost_states: dict[str, str] = {}
 
-    def _smooth_center(
-        self,
-        key: str,
-        center: tuple[int, int],
-        cell_size: int,
-        interval: float,
-        dt: float,
-    ) -> tuple[int, int]:
-        """Smoothly animate a character between cell centers."""
-        target = Vector2(center)
-        animation = self._animations.get(key)
-        if not animation:
-            start = target.copy()
-            end = target.copy()
-            progress = 1.0
-        else:
-            start, end, progress = animation
-            if target != end:
-                if end.distance_to(target) > cell_size * 1.25:
-                    start = target.copy()
-                    end = target.copy()
-                    progress = 1.0
-                else:
-                    start = start.lerp(end, progress)
-                    end = target.copy()
-                    progress = 0.0
-            duration = max(0.02, interval * 0.85)
-            progress = min(
-                1.0,
-                progress + max(0.0, dt) / duration
-            )
-        self._animations[key] = (start, end, progress)
-        position = start.lerp(end, progress)
-        return round(position.x), round(position.y)
-
-    def draw_game(self, game_data: GameData, dt: float = 0.0) -> None:
+    def draw_game(self, game_data: GameData) -> None:
         """Draw the current game."""
         rows = len(game_data.maze)
         cols = len(game_data.maze[0])
         width, height = self.screen.get_size()
         layout = LayoutTool.compute_layout(
             rows, cols, width, height, HUD_HEIGHT)
-        context = (
-            width,
-            height,
-            layout.cell_size,
-            game_data.level,
-            game_data.lives,
-        )
-        if context != self._last_layout:
-            self._animations.clear()
-            self._last_layout = context
         self.screen.fill(BLACK)
         self.draw_maze(game_data, layout)
-        self.draw_player(game_data, layout, dt)
-        self.draw_ghosts(game_data, layout, dt)
+        self.draw_player(game_data, layout)
+        self.draw_ghosts(game_data, layout)
         self.draw_score(game_data, layout)
         # pygame.display.flip()
 
@@ -146,23 +95,10 @@ class GameView:
             radius = max(2, size // 3)
             pygame.draw.circle(self.screen, POWER_COLOR, center, radius)
 
-    def draw_player(
-        self, game_data: GameData, layout: Layout,
-        dt: float = 0.0
-    ) -> None:
+    def draw_player(self, game_data: GameData, layout: Layout) -> None:
         """Draw Pac-Man."""
         player = game_data.player
-        target_center = layout.cell_center(
-            player.position.x,
-            player.position.y,
-        )
-        center = self._smooth_center(
-            "player",
-            target_center,
-            layout.cell_size,
-            game_data.player_move_time,
-            dt,
-        )
+        center = layout.cell_center(*player.visual)
         cx, cy = center
         radius = max(3, int(layout.cell_size * 0.4))
         # Determine which way Pac-Man is facing
@@ -173,16 +109,10 @@ class GameView:
             Direction.UP: -math.pi / 2,
         }
         angle = angles[player.direction]
-        # Get the current movement animation
-        animation = self._animations.get("player")
-        if animation is not None:
-            start, end, progress = animation
-            if start != end:
-                mouth_degrees = 2 + 43 * math.sin(math.pi * progress)
-            else:
-                mouth_degrees = 5
+        if player.step_progress is not None:
+            mouth_degrees = 2 + 43 * math.sin(math.pi * player.step_progress)
         else:
-            mouth_degrees = 5
+            mouth_degrees = 5.0
         mouth_angle = math.radians(mouth_degrees)
         # Build the body without the mouth section
         points = [center]
@@ -289,18 +219,12 @@ class GameView:
                 max(1, radius // 10),
             )
 
-    def draw_ghosts(
-        self,
-        game_data: GameData,
-        layout: Layout,
-        dt: float = 0.0,
-    ) -> None:
+    def draw_ghosts(self, game_data: GameData, layout: Layout) -> None:
         """Draw ghosts, separating them when they share a cell."""
         # 1. Group ghosts by their grid position.
         groups: dict[tuple[int, int], list[str]] = {}
         for ghost in game_data.ghosts:
             if ghost.state == GhostStatu.EATEN.value:
-                self._animations.pop(ghost.name, None)
                 continue
             cell = (ghost.position.x, ghost.position.y)
             groups.setdefault(cell, []).append(ghost.name)
@@ -321,17 +245,7 @@ class GameView:
             if ghost.state == GhostStatu.EATEN.value:
                 continue
             cell = (ghost.position.x, ghost.position.y)
-            target_center = layout.cell_center(
-                ghost.position.x,
-                ghost.position.y,
-            )
-            center = self._smooth_center(
-                ghost.name,
-                target_center,
-                layout.cell_size,
-                game_data.ghost_move_time,
-                dt,
-            )
+            center = layout.cell_center(*ghost.visual)
             # 4. Separate ghosts sharing the same cell.
             names = groups[cell]
             size = layout.cell_size
