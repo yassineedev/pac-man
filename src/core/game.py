@@ -63,8 +63,6 @@ class Game:
         self.fast_player = False
         self.normal_player_interval = self.level_manager.player_move_interval
         self.fast_player_interval = 0.1
-        self.protection_duration = 2
-        self.protection_left = 0.0
         self.score_submitted = False
         self.death_time_left = 0.0
 
@@ -81,7 +79,6 @@ class Game:
         self.lives = self.game_conf.lives
         self.power_mode = False
         self.power_mode_time_left = 0.0
-        self.protection_left = 0.0
         self.death_time_left = 0.0
         self.cheat_mode = False
         self.invincible = False
@@ -138,13 +135,6 @@ class Game:
         player_position = player.position
         ghosts = self.level_manager.ghosts
 
-        # Update collision protection timer
-        if self.protection_left > 0:
-            self.protection_left = max(
-                0.0,
-                self.protection_left - time_passed,
-            )
-
         # Update power mode timer
         if self.power_mode:
             self.power_mode_time_left -= time_passed
@@ -198,8 +188,7 @@ class Game:
                 self.score_manager.add_ghost_score()
                 continue
 
-            # Invincibility and temporary protection
-            if self.invincible or self.protection_left > 0:
+            if self.invincible:
                 continue
 
             # Freeze here so this frame is drawn before the reset
@@ -217,7 +206,6 @@ class Game:
             self.level_manager.reset_characters()
             self.level_manager.reset_level_timer()
 
-            self.protection_left = self.protection_duration
 
             self.power_mode = False
             self.power_mode_time_left = 0.0
@@ -229,7 +217,6 @@ class Game:
             if self.level_manager.next_level():
                 self.power_mode = False
                 self.power_mode_time_left = 0.0
-                self.protection_left = 0.0
 
                 self._apply_player_speed()
             else:
@@ -244,7 +231,6 @@ class Game:
             return
 
         self.level_manager.reset_characters()
-        self.protection_left = self.protection_duration
         self.power_mode = False
         self.power_mode_time_left = 0.0
 
