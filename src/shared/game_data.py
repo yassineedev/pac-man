@@ -25,6 +25,8 @@ class Position:
 class PlayerData:
     position: Position
     direction: Direction
+    visual: tuple[float, float] = (0.0, 0.0)
+    step_progress: float | None = None
 
 
 @dataclass(frozen=True)
@@ -33,6 +35,7 @@ class GhostData:
     position: Position
     direction: Direction
     state: str
+    visual: tuple[float, float] = (0.0, 0.0)
 
 
 @dataclass(frozen=True)
@@ -48,8 +51,6 @@ class GameData:
     time_left: float
     state: str
     cheat_mode: bool
-    player_move_time: float = 0.2
-    ghost_move_time: float = 0.5
     power_mode: bool = False
     power_mode_time_left: float = 0.0
     invincible: bool = False

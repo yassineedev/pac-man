@@ -116,6 +116,8 @@ class LevelManager:
         self.player_move_timer += time_passed
         if self.player_move_timer >= self.player_move_interval:
             self.player_move_timer -= self.player_move_interval
+            # The last step is over, even if a wall blocks the next one.
+            self.player.previous_position = self.player.position
             requested_direction = self.player.choose_move(player_data)
             current_direction = self.player.direction
             player_position = self.player.position
@@ -153,12 +155,21 @@ class LevelManager:
             direction=self.player.direction,
         )
         for ghost in self.ghosts:
+            ghost.previous_position = ghost.position
             if ghost.state == GhostStatu.EATEN:
                 continue
             direction = ghost.choose_move(player_data)
             if not isinstance(direction, Direction):
                 continue
             ghost.move(direction, self.maze)
+
+    def player_progress(self) -> float:
+        """Return how far the player is through its step, from 0 to 1."""
+        return min(1.0, self.player_move_timer / self.player_move_interval)
+
+    def ghost_progress(self) -> float:
+        """Return how far the ghosts are through their step, from 0 to 1."""
+        return min(1.0, self.ghost_move_timer / self.ghost_move_interval)
 
     def collect_pacgums(
         self,

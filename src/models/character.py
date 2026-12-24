@@ -10,6 +10,7 @@ class Character(ABC):
 
     def __init__(self, start: Position, direction: Direction) -> None:
         self.position: Position = start
+        self.previous_position: Position = start
         self.start_position: Position = start
         self.direction = direction
 
@@ -38,9 +39,19 @@ class Character(ABC):
 
         dx, dy = offsets[direction]
 
+        self.previous_position = self.position
         self.position = Position(x + dx, y + dy)
         self.direction = direction
 
     def return_to_start(self) -> None:
         """Reset character position."""
         self.position = self.start_position
+        self.previous_position = self.start_position
+
+    def visual_position(self, progress: float) -> tuple[float, float]:
+        """Return where the character is between its last two cells."""
+        start, end = self.previous_position, self.position
+        return (
+            start.x + (end.x - start.x) * progress,
+            start.y + (end.y - start.y) * progress,
+        )
