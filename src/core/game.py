@@ -23,8 +23,11 @@ class GameState(Enum):
     VICTORY = "VICTORY"
 
 
-# Distance in cells under which Pac-Man and a ghost touch.
-COLLISION_DISTANCE = 0.6
+# Distance in cells under which Pac-Man and a ghost touch. Each sprite has
+# a radius of 0.4 cell, so their edges meet at 0.8.
+COLLISION_DISTANCE = 0.75
+# Seconds the game stays frozen on the hit, so the player can see it.
+DEATH_PAUSE = 1.0
 
 
 class Game:
@@ -63,6 +66,7 @@ class Game:
         self.protection_duration = 2
         self.protection_left = 0.0
         self.score_submitted = False
+        self.death_time_left = 0.0
 
     def start_game(self) -> None:
         """Start a new game from the menu, game over, or victory screen."""
@@ -78,6 +82,7 @@ class Game:
         self.power_mode = False
         self.power_mode_time_left = 0.0
         self.protection_left = 0.0
+        self.death_time_left = 0.0
         self.cheat_mode = False
         self.invincible = False
         self.ghosts_frozen = False
@@ -103,6 +108,14 @@ class Game:
 
         if not math.isfinite(time_passed) or time_passed < 0:
             raise BackendError("Invalid elapsed time.")
+
+        # Everything stays still on a hit, then the life is lost
+        if self.death_time_left > 0:
+            self.death_time_left -= time_passed
+            if self.death_time_left <= 0:
+                self.death_time_left = 0.0
+                self._lose_life()
+            return
 
         # Get player before updating movement
         player = self.level_manager.player
@@ -189,21 +202,9 @@ class Game:
             if self.invincible or self.protection_left > 0:
                 continue
 
-            # Pac-Man loses a life
-            self.lives -= 1
-
-            if self.lives <= 0:
-                self.state = GameState.GAMEOVER
-                return
-
-            self.level_manager.reset_characters()
-
-            self.protection_left = self.protection_duration
-
-            self.power_mode = False
-            self.power_mode_time_left = 0.0
-
-            break
+            # Freeze here so this frame is drawn before the reset
+            self.death_time_left = DEATH_PAUSE
+            return
 
         # Handle level time limit
         if self.level_manager.level_time <= 0:
@@ -233,6 +234,19 @@ class Game:
                 self._apply_player_speed()
             else:
                 self.state = GameState.VICTORY
+
+    def _lose_life(self) -> None:
+        """Remove one life, then end the game or reset the characters."""
+        self.lives -= 1
+
+        if self.lives <= 0:
+            self.state = GameState.GAMEOVER
+            return
+
+        self.level_manager.reset_characters()
+        self.protection_left = self.protection_duration
+        self.power_mode = False
+        self.power_mode_time_left = 0.0
 
     def move_player(self, direction: Direction) -> None:
         """Store the player's requested direction."""
@@ -282,6 +296,7 @@ class Game:
             self.lives += 1
         elif cheat_name == "skip_level":
             if self.level_manager.next_level():
+                self.death_time_left = 0.0
                 self.power_mode = False
                 self.power_mode_time_left = 0.0
                 self._apply_player_speed()
@@ -332,6 +347,7 @@ class Game:
         """
         self.state = GameState.MENU
         self.lives = self.game_conf.lives
+        self.death_time_left = 0.0
         self.score_manager.total_score = 0
         self.cheat_mode = False
         self.invincible = False
