@@ -13,47 +13,92 @@ level manager creates the maze and owns the player, ghosts, and pacgums. The
 game controller owns global rules such as lives, score, collisions, power mode,
 pause, game over, victory, and cheats.
 
-The current `debug_ui.py` is the main test window for the engine. The official
-menu and screen classes are still being completed by the UI part of the team.
-
 ## Instructions
 
-Install the dependencies:
+Python 3.12 or newer is required. Install the dependencies in a virtual
+environment, then run the game:
 
 ```bash
+python3 -m venv .venv
+source .venv/bin/activate
 make install
+python3 pac-man.py config.json
 ```
 
-Run the current engine test window:
+| Command | Purpose |
+| --- | --- |
+| `make run` | Run the game with `config.json` |
+| `make debug` | Run it under `pdb` |
+| `make lint` | Run flake8 and mypy |
+| `make package` | Build the itch.io package |
+| `make clean` | Remove caches and builds |
+
+## How to test the project
+
+### Controls
+
+| Screen | Keys |
+| --- | --- |
+| Menus | Up / Down or W / S, then Enter or Space |
+| Game | Arrow keys or WASD to move, Esc to pause |
+| Highscores, Instructions | Esc to go back |
+| End of game | Type a name, Enter to save, Esc to skip |
+
+### Cheat mode (during a game)
+
+| Key | Effect | Useful to test |
+| --- | --- | --- |
+| `I` | Invincibility on / off | Exploring without losing lives |
+| `F` | Freeze ghosts on / off | Movement, walls and pacgums |
+| `E` | Extra life | Lives in the HUD |
+| `P` | Fast player on / off | Clearing a level quickly |
+| `L` | Skip level | Level changes and the victory screen |
+
+### Configuration parsing
+
+Run these from the project folder:
 
 ```bash
-./.venv/bin/python debug_ui.py
+# No argument: prints the usage line
+python3 pac-man.py
+
+# Missing file: clear error, no traceback
+python3 pac-man.py missing.json
+
+# Broken JSON: clear error, no traceback
+echo '{"lives": ' > /tmp/bad.json
+python3 pac-man.py /tmp/bad.json
+
+# Comments, bad values and an unknown key: warnings, then the game starts
+printf '# comment\n{"lives": -5, "pacgum": "many", "color": "red"}\n' \
+  > /tmp/faulty.json
+python3 pac-man.py /tmp/faulty.json
 ```
 
-Run the tests:
+With the last file the game gives 1 life and 10 levels of 15 x 15. Comments
+must be on their own line.
 
-```bash
-./.venv/bin/python -m pytest -q
-```
+### Game engine
 
-Run the style check:
+| Test | Expected result |
+| --- | --- |
+| Move into a wall | Pac-Man does not pass through it |
+| Press a direction before a turn | Pac-Man turns when the way opens |
+| Eat a pacgum | Score goes up |
+| Eat a corner super-pacgum | Ghosts turn blue and flee for 10 seconds |
+| Eat a blue ghost | Score goes up, the ghost returns to its corner |
+| Touch a normal ghost | 1 second freeze, one life lost, positions reset |
+| Let the timer reach 0 | One life lost, the timer restarts |
+| Lose the last life | Game over screen |
+| Finish or skip all levels | Victory screen |
 
-```bash
-./.venv/bin/python -m flake8 src tests debug_ui.py
-```
+### User interface
 
-The debug window supports:
-
-- Arrow keys or WASD: move Pac-Man
-- Space: pause or resume
-- R: restart
-- Enter: start the game from the menu
-- I: invincibility cheat
-- F: freeze ghosts cheat
-- L: add one life
-- N: skip the current level
-- V: faster player movement
-- Escape: quit
+1. Main menu: Start Game, Highscores, Instructions, Exit.
+2. During a game, the bottom bar shows score, lives, level, time and cheats.
+3. Esc opens the pause menu: Resume or Main Menu.
+4. At the end, enter a name (10 letters, digits or spaces at most).
+5. Open Highscores from the menu to see the saved score.
 
 ## Packaging and itch.io
 
@@ -114,8 +159,7 @@ Global settings:
 Each level contains:
 
 - `width` and `height`: maze dimensions from `7` to `25`.
-- `seed`: maze seed. The first level uses its fixed seed and later levels use
-  their configured seeds.
+- `seed`: maze seed for levels 2 and up. The first level always uses seed 1.
 - `level_max_time`: time limit in seconds.
 
 A missing value or a value of the wrong type is replaced by its default. A
@@ -148,7 +192,7 @@ Pydantic model to validate each entry.
 - Only the top 10 scores are stored.
 - Missing highscore files are treated as an empty list.
 - Invalid JSON or invalid rows are ignored when scores are loaded.
-- Save errors return a clear backend error.
+- Save errors print a clear message and the game keeps running.
 - Scores are loaded when `Game` starts.
 - A final score can be saved after a win or game over with
   `Game.save_final_score(player_name)`.
@@ -158,9 +202,9 @@ file is edited or deleted during the game, those external changes are not
 loaded into the current session. The saved session data overwrites the file at
 the end. This protects the running game from broken or unexpected file edits.
 
-The debug UI asks for the player name after victory or game over and displays
-the top scores in its menu panel. The official menu screen still needs to be
-connected to this backend service.
+The end screen asks for the player name, and the main menu shows the top
+scores. A JSON file was chosen because it is easy to read and needs no database
+or server.
 
 ## Maze Generation
 
@@ -172,7 +216,7 @@ The project uses the assigned A-Maze-ing package through
 The generated wall grid is then used by `Maze.can_move()` and
 `Maze.get_neighbors()`.
 
-The first level uses its configured fixed seed. Later levels use their own
+The first level always uses the fixed seed 1. Later levels use their
 configured seeds so they can have different reproducible mazes. The generator
 also creates the central `42` pattern when the maze is large enough. A maze
 smaller than `14 x 10` cannot contain that pattern and prints a warning.
@@ -200,7 +244,8 @@ The backend currently includes:
 
 Movement is checked against maze walls. Player input is buffered by the level
 manager so a blocked requested turn does not stop the current valid direction.
-Ghost collisions support same-cell and crossing movement checks.
+Ghost collisions use the same in-between positions that are drawn on screen. A
+hit happens when the distance is under 0.75 cell.
 
 ## Backend limits and protections
 
@@ -211,8 +256,7 @@ The backend includes limits to avoid invalid or unsafe states:
 - Invalid player directions and invalid update times are rejected.
 - Invalid spawn positions raise an error instead of silently creating a bad
   level.
-- A ghost with no valid movement direction is skipped instead of crashing the
-  game while an unfinished ghost strategy is being developed.
+- A ghost with no valid movement direction is skipped instead of crashing.
 - Highscore names and scores are validated with Pydantic.
 - Highscore files are recovered safely when they are missing or malformed.
 - A final score cannot be submitted twice for the same game.
@@ -256,7 +300,7 @@ responsibilities between the engine and UI work.
 The project management documents are available in:
 
 - [Team plan](project_management/team_plan.md)
-- [Progress](project_management/progress.md)
+- [Task list and progress](project_management/ENGINE_UI_TASKS.md)
 - [Risks](project_management/risks.md)
 
 ## Resources and AI usage
@@ -271,16 +315,21 @@ Resources used:
 - The assigned A-Maze-ing package and its project documentation.
 
 AI was used as a mentoring and review tool. It helped explain architecture,
-find runtime errors, compare the implementation with the subject, suggest
-tests, review configuration and highscore edge cases, and improve the README.
-AI was also used to help debug the engine and the test UI. The project code,
-design decisions, testing, and final review remain the responsibility of the
-project developer.
+find runtime errors, compare the implementation with the subject, review
+configuration and highscore edge cases, and debug the engine.
+
+Claude (Anthropic) also wrote code and documentation for these parts:
+
+- Packaging: `pac-man.spec`, `package.py`, `HOW_TO_PLAY.txt` and
+  `src/services/paths.py`.
+- Configuration defaults and limits in `src/services/config.py`.
+- Ghost collision fixes across the engine and view.
+- The instructions and testing guide in this README.
+
+The authors remain responsible for the project and its final review.
 
 ## Current limitations
 
-- The official view classes and application entry point are not complete.
-- The `pacgum` configuration value is parsed but normal pacgums currently use
-  random 50% selection of valid corridor cells.
-- Mypy still reports errors in optional level attributes, Pydantic constrained
-  types, and unfinished ghost methods.
+- The `pacgum` value is validated but not used: pacgums fill a random half of
+  the valid cells.
+- The first level ignores its configured `seed`.
