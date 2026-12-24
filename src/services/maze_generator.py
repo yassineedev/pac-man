@@ -36,7 +36,6 @@ class MazeGeneratorPanel:
             else:
                 current_seed = 0
             s = (self.width, self.height)
-            print("WIDTH:", self.width, "HEIGHT:", self.height)
             generator = MazeGenerator(
                 size=s,
                 perfect=False,
